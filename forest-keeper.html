@@ -1,0 +1,1157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Forest Keeper</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400;1,600&family=IM+Fell+English:ital@0;1&display=swap" rel="stylesheet">
+<style>
+/* ── ROOT ── */
+:root {
+  --dead:   #0a0a0a;
+  --soil:   #0d1a08;
+  --deep:   #081205;
+  --moss:   #1a3d10;
+  --fern:   #2e6b1a;
+  --leaf:   #4a9630;
+  --glow:   #6dbf42;
+  --mist:   #a8d48a;
+  --gold:   #c8a840;
+  --amber:  #e8c060;
+  --text:   #c8d8b8;
+  --dim:    #607850;
+  --parch:  rgba(8,18,5,0.88);
+  --health: 20;
+  --life: calc(var(--health) * 1%);
+}
+
+* { margin:0; padding:0; box-sizing:border-box; }
+html, body { width:100%; height:100%; overflow:hidden; }
+
+body {
+  background: #050c03;
+  font-family: 'IM Fell English', Georgia, serif;
+  color: var(--text);
+  position: relative;
+  cursor: default;
+}
+
+/* ── FOREST SCENE ── */
+#scene {
+  position: fixed; inset: 0; z-index: 0;
+  transition: filter 2s ease, opacity 1s;
+}
+
+#sky {
+  position: absolute; inset: 0;
+  background: radial-gradient(ellipse 80% 60% at 50% 0%,
+    #0e2008 0%, #070e04 50%, #030703 100%);
+  transition: background 3s ease;
+}
+
+/* Stars */
+.star {
+  position: absolute;
+  width: 2px; height: 2px;
+  background: white;
+  border-radius: 50%;
+  animation: twinkle var(--d, 3s) var(--delay, 0s) ease-in-out infinite alternate;
+}
+@keyframes twinkle {
+  from { opacity: 0.1; }
+  to   { opacity: 0.8; }
+}
+
+/* Moon */
+#moon {
+  position: absolute;
+  top: 8%; right: 12%;
+  width: 60px; height: 60px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 40%, #f0e8c0, #c8b870);
+  box-shadow: 0 0 30px rgba(200,184,112,0.4), 0 0 80px rgba(200,184,112,0.15);
+  opacity: 0.7;
+  transition: opacity 3s;
+}
+
+/* FOG LAYERS */
+.fog {
+  position: absolute;
+  bottom: 0; left: -20%;
+  width: 140%; height: 220px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center bottom,
+    rgba(60,100,40,0.12) 0%, transparent 70%);
+  animation: fogDrift var(--speed,18s) ease-in-out infinite alternate;
+  pointer-events: none;
+}
+.fog.f2 { height: 160px; bottom: 60px; animation-delay: -6s; --speed:24s; opacity: 0.7; }
+.fog.f3 { height: 100px; bottom: 120px; animation-delay: -12s; --speed:20s; opacity: 0.5; }
+@keyframes fogDrift {
+  from { transform: translateX(0) scaleX(1); }
+  to   { transform: translateX(8%) scaleX(1.05); }
+}
+
+/* TREES */
+#trees {
+  position: absolute;
+  bottom: 0; left: 0; right: 0;
+  height: 70%;
+  pointer-events: none;
+}
+
+.tree {
+  position: absolute;
+  bottom: 0;
+  transform-origin: bottom center;
+  animation: sway var(--sw, 8s) var(--sd, 0s) ease-in-out infinite alternate;
+}
+@keyframes sway {
+  from { transform: rotate(var(--sl, -0.8deg)); }
+  to   { transform: rotate(var(--sr, 0.8deg)); }
+}
+
+/* Ground */
+#ground {
+  position: absolute;
+  bottom: 0; left: 0; right: 0;
+  height: 120px;
+  background: linear-gradient(to top, #060e04 0%, #0a1807 60%, transparent 100%);
+}
+
+/* Firefly canvas */
+#fireflies {
+  position: fixed; inset: 0; z-index: 2;
+  pointer-events: none;
+}
+
+/* ── UI LAYER ── */
+#ui {
+  position: fixed; inset: 0; z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+/* ── HUD ── */
+#hud {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  z-index: 20;
+  padding: 16px 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: linear-gradient(to bottom, rgba(3,8,2,0.9) 0%, transparent 100%);
+}
+
+.hud-logo {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 1rem;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  color: var(--dim);
+  font-weight: 300;
+}
+
+.hud-right {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.seeds-display {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.seed-slot {
+  width: 18px; height: 18px;
+  border-radius: 50%;
+  border: 1px solid var(--moss);
+  background: var(--deep);
+  transition: all .5s;
+  font-size: 10px;
+  display: flex; align-items: center; justify-content: center;
+}
+
+.seed-slot.filled {
+  background: var(--fern);
+  border-color: var(--glow);
+  box-shadow: 0 0 8px rgba(109,191,66,0.5);
+}
+
+.health-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.health-label {
+  font-size: 0.65rem;
+  letter-spacing: 2.5px;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+
+.health-bar {
+  width: 140px;
+  height: 4px;
+  background: rgba(255,255,255,0.08);
+  border-radius: 2px;
+  overflow: hidden;
+  border: 1px solid rgba(255,255,255,0.05);
+}
+
+.health-fill {
+  height: 100%;
+  width: 20%;
+  background: linear-gradient(90deg, #2e6b1a, #6dbf42);
+  border-radius: 2px;
+  transition: width 1.5s cubic-bezier(0.4,0,0.2,1),
+              background 1.5s ease;
+  box-shadow: 0 0 8px rgba(109,191,66,0.4);
+}
+
+.health-num {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 0.9rem;
+  color: var(--glow);
+  min-width: 26px;
+  text-align: right;
+}
+
+/* ── CHAPTER PANEL ── */
+.panel {
+  background: var(--parch);
+  border: 1px solid rgba(46,107,26,0.2);
+  border-radius: 3px;
+  max-width: 680px;
+  width: 100%;
+  padding: 44px 48px;
+  position: relative;
+  box-shadow: 0 0 80px rgba(0,0,0,0.8), 0 0 30px rgba(0,0,0,0.5) inset;
+  animation: panelIn .6s ease both;
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
+.panel::-webkit-scrollbar { width: 3px; }
+.panel::-webkit-scrollbar-track { background: transparent; }
+.panel::-webkit-scrollbar-thumb { background: var(--moss); border-radius: 2px; }
+
+/* corner ornaments */
+.panel::before, .panel::after {
+  content: '✦';
+  position: absolute;
+  font-size: 0.6rem;
+  color: var(--dim);
+  opacity: 0.5;
+}
+.panel::before { top: 12px; left: 16px; }
+.panel::after  { bottom: 12px; right: 16px; }
+
+@keyframes panelIn {
+  from { opacity: 0; transform: translateY(16px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.chapter-label {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 0.65rem;
+  letter-spacing: 4px;
+  text-transform: uppercase;
+  color: var(--dim);
+  margin-bottom: 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.chapter-label::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(to right, var(--moss), transparent);
+}
+
+.chapter-title {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 1.9rem;
+  font-weight: 400;
+  color: white;
+  line-height: 1.2;
+  margin-bottom: 28px;
+  font-style: italic;
+}
+
+.story-text {
+  font-size: 1.05rem;
+  line-height: 2;
+  color: var(--text);
+  font-weight: 400;
+  margin-bottom: 36px;
+  font-style: italic;
+}
+
+.story-text em {
+  color: var(--mist);
+  font-style: normal;
+}
+
+/* ── CHOICES ── */
+.choices {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.choice-btn {
+  background: transparent;
+  border: 1px solid rgba(46,107,26,0.3);
+  color: var(--text);
+  font-family: 'IM Fell English', serif;
+  font-size: 0.95rem;
+  line-height: 1.6;
+  padding: 16px 20px;
+  text-align: left;
+  cursor: pointer;
+  border-radius: 2px;
+  transition: all .3s;
+  position: relative;
+  overflow: hidden;
+}
+
+.choice-btn::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgba(46,107,26,0.15), transparent);
+  opacity: 0;
+  transition: opacity .3s;
+}
+
+.choice-btn:hover {
+  border-color: var(--fern);
+  color: white;
+  transform: translateX(4px);
+  box-shadow: -3px 0 0 var(--fern);
+}
+.choice-btn:hover::before { opacity: 1; }
+
+.choice-num {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 0.7rem;
+  letter-spacing: 2px;
+  color: var(--dim);
+  margin-right: 10px;
+  text-transform: uppercase;
+}
+
+/* ── RESULT FLASH ── */
+.result-flash {
+  position: fixed;
+  top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 50;
+  text-align: center;
+  pointer-events: none;
+  animation: flashIn 2.5s ease forwards;
+  font-family: 'Cormorant Garamond', serif;
+}
+
+.flash-delta {
+  font-size: 2.5rem;
+  font-weight: 300;
+  color: var(--glow);
+  text-shadow: 0 0 30px rgba(109,191,66,0.8);
+}
+.flash-delta.neg { color: #c84040; text-shadow: 0 0 30px rgba(200,64,64,0.8); }
+
+.flash-seed {
+  font-size: 1.1rem;
+  color: var(--amber);
+  margin-top: 6px;
+  letter-spacing: 2px;
+}
+
+@keyframes flashIn {
+  0%   { opacity: 0; transform: translate(-50%, -40%); }
+  20%  { opacity: 1; transform: translate(-50%, -50%); }
+  70%  { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -65%); }
+}
+
+/* ── TRANSITION OVERLAY ── */
+#overlay {
+  position: fixed; inset: 0; z-index: 30;
+  background: #030803;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.7s ease;
+}
+#overlay.dark { opacity: 1; pointer-events: all; }
+
+/* ── ENDING SCREEN ── */
+#ending-screen {
+  display: none;
+  position: fixed; inset: 0; z-index: 40;
+  align-items: center;
+  justify-content: center;
+  background: rgba(2,6,2,0.95);
+  animation: fadeIn .8s ease both;
+}
+#ending-screen.show { display: flex; }
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+.ending-panel {
+  max-width: 620px;
+  width: 90%;
+  text-align: center;
+  padding: 60px 48px;
+  border: 1px solid rgba(46,107,26,0.25);
+  background: var(--parch);
+  border-radius: 3px;
+  position: relative;
+}
+
+.ending-icon {
+  font-size: 4rem;
+  margin-bottom: 24px;
+  display: block;
+  animation: pulseGlow 2s ease-in-out infinite alternate;
+}
+
+@keyframes pulseGlow {
+  from { text-shadow: none; }
+  to   { text-shadow: 0 0 30px rgba(109,191,66,0.6); }
+}
+
+.ending-tag {
+  font-size: 0.65rem;
+  letter-spacing: 5px;
+  text-transform: uppercase;
+  color: var(--dim);
+  margin-bottom: 16px;
+}
+
+.ending-title {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 2.4rem;
+  font-weight: 300;
+  color: white;
+  font-style: italic;
+  margin-bottom: 24px;
+  line-height: 1.2;
+}
+
+.ending-body {
+  font-size: 1rem;
+  line-height: 1.9;
+  color: var(--text);
+  font-style: italic;
+  margin-bottom: 40px;
+}
+
+.ending-stats {
+  display: flex;
+  gap: 2px;
+  margin-bottom: 36px;
+  justify-content: center;
+}
+
+.ending-stat {
+  background: rgba(26,61,16,0.3);
+  border: 1px solid var(--moss);
+  padding: 14px 24px;
+  text-align: center;
+  flex: 1;
+  max-width: 140px;
+}
+
+.ending-stat-num {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 2rem;
+  color: var(--glow);
+  display: block;
+}
+
+.ending-stat-label {
+  font-size: 0.6rem;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--dim);
+  margin-top: 4px;
+}
+
+.restart-btn {
+  background: var(--moss);
+  border: none;
+  color: white;
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 0.9rem;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  padding: 14px 40px;
+  border-radius: 2px;
+  cursor: pointer;
+  transition: all .3s;
+  box-shadow: 0 4px 20px rgba(46,107,26,0.3);
+}
+
+.restart-btn:hover {
+  background: var(--fern);
+  box-shadow: 0 6px 30px rgba(74,150,48,0.4);
+  transform: translateY(-1px);
+}
+
+/* ── TITLE SCREEN ── */
+#title-screen {
+  position: fixed; inset: 0; z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(2,6,2,0.92);
+}
+
+.title-inner {
+  text-align: center;
+  padding: 20px;
+}
+
+.title-eyebrow {
+  font-size: 0.65rem;
+  letter-spacing: 5px;
+  text-transform: uppercase;
+  color: var(--dim);
+  margin-bottom: 20px;
+  animation: fadeUp .8s ease both;
+}
+
+.title-main {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: clamp(3rem, 8vw, 5.5rem);
+  font-weight: 300;
+  color: white;
+  font-style: italic;
+  line-height: 1.05;
+  margin-bottom: 12px;
+  animation: fadeUp .9s .1s ease both;
+}
+
+.title-main span { color: var(--glow); }
+
+.title-sub {
+  font-size: 1rem;
+  color: var(--dim);
+  font-style: italic;
+  margin-bottom: 48px;
+  animation: fadeUp 1s .2s ease both;
+}
+
+.start-btn {
+  background: transparent;
+  border: 1px solid var(--fern);
+  color: var(--mist);
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 0.85rem;
+  letter-spacing: 4px;
+  text-transform: uppercase;
+  padding: 16px 48px;
+  border-radius: 2px;
+  cursor: pointer;
+  transition: all .3s;
+  animation: fadeUp 1s .4s ease both;
+}
+
+.start-btn:hover {
+  background: var(--fern);
+  color: white;
+  box-shadow: 0 0 30px rgba(74,150,48,0.3);
+}
+
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(20px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ── SEED TOOLTIP ── */
+.seed-found {
+  position: fixed;
+  bottom: 40px; left: 50%;
+  transform: translateX(-50%);
+  z-index: 50;
+  background: rgba(8,18,5,0.95);
+  border: 1px solid var(--amber);
+  padding: 12px 28px;
+  border-radius: 2px;
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 1rem;
+  color: var(--amber);
+  letter-spacing: 1px;
+  box-shadow: 0 0 20px rgba(200,168,64,0.3);
+  pointer-events: none;
+  animation: seedPop 3s ease forwards;
+}
+
+@keyframes seedPop {
+  0%   { opacity: 0; transform: translateX(-50%) translateY(10px); }
+  15%  { opacity: 1; transform: translateX(-50%) translateY(0); }
+  75%  { opacity: 1; }
+  100% { opacity: 0; transform: translateX(-50%) translateY(-10px); }
+}
+
+/* scrollbar global */
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--moss); border-radius: 2px; }
+</style>
+</head>
+<body>
+
+<!-- TITLE SCREEN -->
+<div id="title-screen">
+  <div class="title-inner">
+    <div class="title-eyebrow">A nature spirit adventure</div>
+    <div class="title-main">The Forest<br><span>Keeper</span></div>
+    <div class="title-sub">You are the last hope of a dying woodland.</div>
+    <button class="start-btn" onclick="startGame()">Enter the Forest</button>
+  </div>
+</div>
+
+<!-- SCENE -->
+<div id="scene">
+  <div id="sky"></div>
+  <div id="moon"></div>
+  <div class="fog"></div>
+  <div class="fog f2"></div>
+  <div class="fog f3"></div>
+  <svg id="trees" viewBox="0 0 1200 600" preserveAspectRatio="xMidYMax slice" xmlns="http://www.w3.org/2000/svg"></svg>
+  <div id="ground"></div>
+</div>
+
+<!-- FIREFLIES -->
+<canvas id="fireflies"></canvas>
+
+<!-- HUD -->
+<div id="hud">
+  <div class="hud-logo">The Forest Keeper</div>
+  <div class="hud-right">
+    <div class="seeds-display" title="Spirit Seeds collected">
+      <div class="seed-slot" id="seed0">🌱</div>
+      <div class="seed-slot" id="seed1">🌱</div>
+      <div class="seed-slot" id="seed2">🌱</div>
+    </div>
+    <div class="health-wrap">
+      <span class="health-label">Forest</span>
+      <div class="health-bar"><div class="health-fill" id="hfill"></div></div>
+      <span class="health-num" id="hnum">20</span>
+    </div>
+  </div>
+</div>
+
+<!-- UI -->
+<div id="ui">
+  <div class="panel" id="panel"></div>
+</div>
+
+<!-- OVERLAY -->
+<div id="overlay"></div>
+
+<!-- ENDING -->
+<div id="ending-screen">
+  <div class="ending-panel" id="ending-panel"></div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════
+let health = 20;
+let seeds  = 0;          // bitmask: bit0=seed1, bit1=seed2, bit2=seed3
+let chapter = 0;
+let choices_made = 0;
+
+// ═══════════════════════════════════════════
+//  CHAPTERS DATA
+// ═══════════════════════════════════════════
+const CHAPTERS = [
+
+  // ── 0: THE AWAKENING ──
+  {
+    id: 'ch0', label: 'Chapter I',
+    title: 'The Awakening',
+    text: `The world comes slowly — first as colour, then as cold. You open your eyes beneath a dead oak whose branches reach like broken fingers into a moonless sky. The forest around you is <em>grey as ash</em>, the soil cracked, the air tasting of endings.\n\nYou are the Forest Keeper. You have slept for a hundred years, and while you slept, something terrible crept in.\n\nA single leaf falls past your face — the last green thing you can see. You catch it before it reaches the ground. It trembles in your palm like a small heart.\n\nWhat do you do first?`,
+    choices: [
+      { text: 'Sit still. Close your eyes. Listen to what remains of the forest\'s voice.', delta: +8, seedBit: 0,
+        result: '🌿 +8 — You hear it: a faint hum beneath the silence, old roots still dreaming. Seed of Patience found.' },
+      { text: 'Press your hands into the soil. Feel how deep the damage goes.', delta: +5,
+        result: '🌿 +5 — The earth is cold but not dead. There is still time.' },
+      { text: 'Rise and walk toward the Heart Tree. There is no time to waste.', delta: 0,
+        result: 'You move quickly through the grey. Something watches from the shadows.' },
+    ]
+  },
+
+  // ── 1: THE ROOT NETWORK ──
+  {
+    id: 'ch1', label: 'Chapter II',
+    title: 'The Broken Web',
+    text: `You find the ancient root network — that vast underground web that once let every tree whisper to every other — <em>shattered</em>. Huge gaps in the earth where the roots have rotted away. Without it, the trees cannot share water, cannot warn each other of disease, cannot feed the young.\n\nYou kneel at the edge of a fracture as long as a river. Your spirit-light flickers at your fingertips — pale green, barely warm.\n\nThis will cost you something, whatever you choose.`,
+    choices: [
+      { text: 'Pour your own light into the fracture. Spend yourself to heal the web.', delta: +18,
+        result: '🌿 +18 — The roots drink your spirit-light greedily. You feel lighter, emptier — but somewhere deep below, something stirs awake.' },
+      { text: 'Sing the old growth-songs. Encourage the living roots to stretch across the gap themselves.', delta: +12,
+        result: '🌿 +12 — It is slow. But the roots begin to move. They remember.' },
+      { text: 'The web is too broken. Focus on what can still be saved above ground.', delta: -8,
+        result: '🍂 -8 — Without the web, the trees stand alone. They begin to forget each other\'s names.' },
+    ]
+  },
+
+  // ── 2: THE POISONED STREAM ──
+  {
+    id: 'ch2', label: 'Chapter III',
+    title: 'Dark Water',
+    text: `A stream cuts through the valley — but it runs the colour of iron, slow and thick with something unnatural. It was once the forest's only clean water source. Now the banks are bare where everything that touched it died.\n\nYou follow it upstream and find the source: a wound in the earth, <em>old and deliberate</em>. Someone opened this wound long ago.\n\nThe stream flows south. Every hour it runs, the damage spreads.`,
+    choices: [
+      { text: 'Kneel at the source. Purify the wound with your hands, however long it takes.', delta: +16, seedBit: 1,
+        result: '🌿 +16 — Three days and three nights you kneel. When you rise, the water runs clear. Seed of Devotion found.' },
+      { text: 'Call the stone-moss to grow across the wound — seal it from within.', delta: +10,
+        result: '🌿 +10 — The moss obliges. The wound closes slowly, imperfectly. The stream clears enough.' },
+      { text: 'Redirect the stream around the wound. The forest will need to find new paths.', delta: +4,
+        result: '🌿 +4 — The stream finds a new way. But the wound remains, and something still seeps.' },
+    ]
+  },
+
+  // ── 3: THE LOST CREATURES ──
+  {
+    id: 'ch3', label: 'Chapter IV',
+    title: 'The Empty Silence',
+    text: `No birds. No insects. No small things rustling in leaves. The forest is <em>terribly, absolutely quiet</em> in a way that forests should never be.\n\nThe creatures fled long ago, or simply vanished. Without them — without the birds carrying seeds, the insects carrying pollen, the small animals turning the soil — the forest cannot properly live even if it recovers.\n\nYou stand in a clearing at dusk. Your voice is the only sound for miles.`,
+    choices: [
+      { text: 'Open your spirit and send a call across every mile of the forest. Come home.', delta: +14,
+        result: '🌿 +14 — Far away, something hears. Then closer. Then closer still. A moth lands on your hand as the stars appear.' },
+      { text: 'Build shelters — hollow logs, thick grasses, quiet corners — and simply wait.', delta: +12,
+        result: '🌿 +12 — Within days, the first creature arrives. A small brown bird. It regards you carefully, then begins to sing.' },
+      { text: 'Concentrate on the plants. The creatures will follow when the forest is ready.', delta: -5,
+        result: '🍂 -5 — Perhaps. But the forest needs them now, not later. The silence thickens.' },
+    ]
+  },
+
+  // ── 4: THE HEART TREE ──
+  {
+    id: 'ch4', label: 'Chapter V',
+    title: 'The Heart Tree',
+    text: `You stand before it at last. The Heart Tree — ancient beyond counting, its trunk wider than ten men standing in a ring. It is <em>hollow at its core</em>. Something rotted it from the inside during your long sleep.\n\nYet it still stands. Barely. A thin green thread runs through its bark like a vein — the last of its life.\n\nThis is the source of the forest. Heal this, and everything else follows. But it will ask the most of you yet.`,
+    choices: [
+      { text: 'Climb inside the hollow and give the tree a piece of your own spirit-self. Permanently.', delta: +22,
+        result: '🌿 +22 — You feel something leave you that will not return. But above you, deep in the old wood, a pulse begins.' },
+      { text: 'Sit against the bark for seven days. Your presence alone, patient and steady, as medicine.', delta: +15, seedBit: 2,
+        result: '🌿 +15 — On the seventh day the tree exhales. A sound like the ocean. Seed of Stillness found.' },
+      { text: 'Sing every song you know into the bark. All the old names. All the old words.', delta: +10,
+        result: '🌿 +10 — The bark warms under your hands. The green thread brightens. It is not healed — but it is no longer dying.' },
+    ]
+  },
+
+  // ── 5: THE RECKONING ──
+  {
+    id: 'ch5', label: 'Chapter VI',
+    title: 'The Reckoning',
+    text: `Dawn comes. For the first time in a hundred years, it comes <em>green</em>.\n\nYou stand at the edge of the forest and watch light move through leaves — a colour so alive it almost hurts. The root network hums below your feet. Water runs somewhere you can hear it. A bird calls once, twice, then is answered.\n\nBut you feel it too — the cost. The long choosing. Each decision you made left a mark on the forest and on yourself.\n\nThe forest is awake. What is left of you?`,
+    choices: [
+      { text: 'Remain as you are — neither fully spirit nor fully gone. Walk these woods as their guardian.', delta: +5,
+        result: '🌿 +5 — You belong here now. You always did.' },
+      { text: 'Release what remains of your spirit into the forest. Become the wind in the leaves.', delta: +8,
+        result: '🌿 +8 — You dissolve gently, like morning mist. You are everywhere now.' },
+      { text: 'Rest. You have done enough. Let the forest carry itself forward.', delta: +3,
+        result: '🌿 +3 — You lie down among the roots and close your eyes. The forest breathes around you, steady and slow.' },
+    ]
+  }
+];
+
+// ═══════════════════════════════════════════
+//  ENDINGS
+// ═══════════════════════════════════════════
+function getEnding() {
+  const allSeeds = (seeds & 7) === 7;  // all 3 bits set
+  if (allSeeds && health >= 70) {
+    return {
+      icon: '✨',
+      tag: 'The Secret Ending',
+      title: 'The Eternal Keeper',
+      body: 'You collected the Seed of Patience, the Seed of Devotion, and the Seed of Stillness — and you planted all three in yourself.\n\nThe forest does not just recover. It transforms. Trees grow where there were none for centuries. Creatures return that were thought lost forever. And somewhere in the deep green, a new spirit stirs — young and curious, the forest\'s own child.\n\nYou did not just save the woodland. You taught it how to save itself.',
+      color: '#c8a840'
+    };
+  } else if (health >= 75) {
+    return {
+      icon: '🌳',
+      tag: 'Ending — The Forest Blooms',
+      title: 'The Full Awakening',
+      body: 'The forest does not merely recover — it flourishes. Within a season, it is more alive than it has been in living memory. Rare flowers open on the forest floor. The root network sings. Birds arrive that were not seen in these lands for a generation.\n\nYou stand among it all, worn but whole, and feel something you forgot you could feel: peace.',
+      color: '#6dbf42'
+    };
+  } else if (health >= 42) {
+    return {
+      icon: '🌿',
+      tag: 'Ending — A Partial Recovery',
+      title: 'The Long Healing',
+      body: 'The forest lives — but it is fragile. Some wounds will take decades more to close. Some things that were lost will not come back.\n\nStill: green things grow where grey things stood. Water moves. A few creatures have returned. The forest is not what it was. But it is not gone either.\n\nThat, perhaps, is enough to begin with.',
+      color: '#4a9630'
+    };
+  } else {
+    return {
+      icon: '🍂',
+      tag: 'Ending — The Long Sleep',
+      title: 'What Remains',
+      body: 'The forest does not die all at once. It fades — slowly, tree by tree, like lights being put out one by one across a great hall.\n\nYou tried. The forest knows you tried. In the end, you sit beneath the last tree and place your hands on its bark and feel its last warmth.\n\nSome things cannot be saved. Only witnessed. Only mourned. And in that mourning, remembered forever.',
+      color: '#a06030'
+    };
+  }
+}
+
+// ═══════════════════════════════════════════
+//  RENDER ENGINE
+// ═══════════════════════════════════════════
+function renderChapter() {
+  if (chapter >= CHAPTERS.length) { showEnding(); return; }
+  const ch = CHAPTERS[chapter];
+  const choicesHtml = ch.choices.map((c, i) =>
+    `<button class="choice-btn" onclick="choose(${i})">
+      <span class="choice-num">${['I','II','III'][i]}</span>${c.text}
+     </button>`
+  ).join('');
+
+  // Replace \n with paragraph breaks
+  const formatted = ch.text.replace(/\n/g, '<br><br>');
+
+  document.getElementById('panel').innerHTML = `
+    <div class="chapter-label">${ch.label}</div>
+    <div class="chapter-title">${ch.title}</div>
+    <div class="story-text">${formatted}</div>
+    <div class="choices">${choicesHtml}</div>
+  `;
+}
+
+function choose(idx) {
+  const ch   = CHAPTERS[chapter];
+  const c    = ch.choices[idx];
+  choices_made++;
+
+  // Disable buttons immediately
+  document.querySelectorAll('.choice-btn').forEach(b => {
+    b.style.pointerEvents = 'none';
+    b.style.opacity = '0.4';
+  });
+
+  // Flash result
+  showFlash(c.delta, c.result, c.seedBit !== undefined);
+
+  // Collect seed
+  if (c.seedBit !== undefined) {
+    const bit = 1 << c.seedBit;
+    if (!(seeds & bit)) {
+      seeds |= bit;
+      setTimeout(() => updateSeeds(), 800);
+      setTimeout(() => showSeedToast(), 1200);
+    }
+  }
+
+  // Update health
+  health = Math.max(0, Math.min(100, health + c.delta));
+  setTimeout(() => updateHealth(), 600);
+  setTimeout(() => updateForestColor(), 1200);
+
+  // Next chapter
+  setTimeout(() => {
+    chapter++;
+    transitionPanel();
+  }, 2400);
+}
+
+function transitionPanel() {
+  const overlay = document.getElementById('overlay');
+  overlay.classList.add('dark');
+  setTimeout(() => {
+    renderChapter();
+    overlay.classList.remove('dark');
+  }, 700);
+}
+
+// ═══════════════════════════════════════════
+//  UI UPDATES
+// ═══════════════════════════════════════════
+function updateHealth() {
+  document.getElementById('hfill').style.width = health + '%';
+  document.getElementById('hnum').textContent  = health;
+  // Color shift based on health
+  if (health > 65) {
+    document.getElementById('hfill').style.background = 'linear-gradient(90deg, #4a9630, #a8d48a)';
+  } else if (health > 35) {
+    document.getElementById('hfill').style.background = 'linear-gradient(90deg, #2e6b1a, #6dbf42)';
+  } else {
+    document.getElementById('hfill').style.background = 'linear-gradient(90deg, #6b3010, #c84040)';
+  }
+}
+
+function updateSeeds() {
+  for (let i = 0; i < 3; i++) {
+    const el = document.getElementById('seed' + i);
+    if (seeds & (1 << i)) el.classList.add('filled');
+  }
+}
+
+function updateForestColor() {
+  const pct = health / 100;
+  // Interpolate sky from dead-grey to living green
+  const r1 = 5, g1 = 8, b1 = 3;   // dead
+  const r2 = 8, g2 = 28, b2 = 6;  // alive
+  const r = Math.round(r1 + (r2-r1)*pct);
+  const g = Math.round(g1 + (g2-g1)*pct);
+  const b = Math.round(b1 + (b2-b1)*pct);
+
+  const gAlpha = 0.05 + pct * 0.2;
+  document.getElementById('sky').style.background =
+    `radial-gradient(ellipse 80% 60% at 50% 0%, rgb(${r*2},${g*2},${b*2}) 0%, rgb(${r},${g},${b}) 50%, #030703 100%)`;
+
+  // Trees get greener
+  buildTrees(health);
+
+  // Moon brightens
+  document.getElementById('moon').style.opacity = 0.3 + pct * 0.7;
+
+  // Fog colour shifts
+  document.querySelectorAll('.fog').forEach(f => {
+    f.style.background = `radial-gradient(ellipse at center bottom, rgba(60,${100+Math.round(pct*80)},40,${gAlpha}) 0%, transparent 70%)`;
+  });
+}
+
+function showFlash(delta, result, hasSeed) {
+  const el = document.createElement('div');
+  el.className = 'result-flash';
+  const sign = delta >= 0 ? '+' : '';
+  el.innerHTML = `
+    <div class="flash-delta ${delta < 0 ? 'neg' : ''}">${delta !== 0 ? sign + delta : ''}</div>
+  `;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 2600);
+}
+
+function showSeedToast() {
+  const el = document.createElement('div');
+  el.className = 'seed-found';
+  el.textContent = '✨ A Spirit Seed found';
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 3200);
+}
+
+// ═══════════════════════════════════════════
+//  ENDING
+// ═══════════════════════════════════════════
+function showEnding() {
+  const e = getEnding();
+  const seedCount = [0,1,2,3].filter(i => seeds & (1<<i)).length;
+  // clamp seedCount to 3 max
+  const sc = Math.min(3, [0,1,2].filter(i => seeds & (1<<i)).length);
+
+  document.getElementById('ending-panel').innerHTML = `
+    <span class="ending-icon">${e.icon}</span>
+    <div class="ending-tag">${e.tag}</div>
+    <div class="ending-title">${e.title}</div>
+    <div class="ending-body" style="white-space:pre-line">${e.body}</div>
+    <div class="ending-stats">
+      <div class="ending-stat">
+        <span class="ending-stat-num">${health}</span>
+        <div class="ending-stat-label">Forest Health</div>
+      </div>
+      <div class="ending-stat">
+        <span class="ending-stat-num">${sc}/3</span>
+        <div class="ending-stat-label">Seeds Found</div>
+      </div>
+      <div class="ending-stat">
+        <span class="ending-stat-num">${choices_made}</span>
+        <div class="ending-stat-label">Choices Made</div>
+      </div>
+    </div>
+    <button class="restart-btn" onclick="restartGame()">Walk Again</button>
+  `;
+  document.getElementById('ending-panel').style.borderColor = e.color + '44';
+  document.getElementById('ending-screen').classList.add('show');
+}
+
+// ═══════════════════════════════════════════
+//  FOREST SCENE: TREES
+// ═══════════════════════════════════════════
+function buildTrees(h) {
+  const pct = h / 100;
+  // Interpolate tree colour
+  const deadColor  = '#1a1a1a';
+  const aliveColor = '#1a4010';
+  const leafColor  = pct > 0.5 ? '#2a6020' : '#1e3015';
+
+  const treeData = [
+    // [x, height, width, speed, delay, leanL, leanR]
+    [0,   420, 80, 9, 0,    -0.6, 0.6],
+    [80,  360, 60, 11, 1.2, -0.8, 0.5],
+    [180, 500, 100,8, 0.4,  -0.5, 0.7],
+    [300, 380, 70, 10,2.1,  -0.9, 0.6],
+    [420, 460, 90, 7, 0.8,  -0.4, 0.8],
+    [540, 320, 55, 12,1.5,  -1.0, 0.5],
+    [640, 490, 95, 9, 0.2,  -0.6, 0.6],
+    [760, 400, 75, 8, 1.8,  -0.7, 0.7],
+    [870, 550, 110,7, 0.6,  -0.5, 0.9],
+    [980, 370, 65, 11,2.4,  -0.8, 0.6],
+    [1080,430, 80, 9, 1.1,  -0.6, 0.7],
+    [1140,480, 90, 8, 0.3,  -0.7, 0.5],
+  ];
+
+  const svg = document.getElementById('trees');
+  svg.innerHTML = treeData.map(([x, h2, w, spd, dly, sl, sr], i) => {
+    // Trunk
+    const tw = w * 0.12;
+    const th = h2 * 0.55;
+    // canopy layers
+    const layers = [];
+    const numLayers = 4;
+    for (let l = 0; l < numLayers; l++) {
+      const ly = h2 - th - (l * h2 * 0.18);
+      const lw = w * (1 - l * 0.18);
+      const lh = h2 * 0.35;
+      const opacity = pct < 0.15 ? 0.5 : 0.85;
+      const fill = l === 0 ? '#0e2008' : l === 1 ? '#122810' : l === 2 ? leafColor : '#1e4a18';
+      layers.push(`<ellipse cx="${x + w/2}" cy="${600 - ly}" rx="${lw/2}" ry="${lh/2}"
+        fill="${fill}" opacity="${opacity}" />`);
+    }
+    return `<g style="--sw:${spd}s; --sd:${dly}s; --sl:${sl}deg; --sr:${sr}deg" class="tree">
+      <rect x="${x+w/2-tw/2}" y="${600-th}" width="${tw}" height="${th}"
+        fill="${pct < 0.2 ? '#111' : '#0d1a08'}" rx="2"/>
+      ${layers.join('')}
+    </g>`;
+  }).join('');
+}
+
+// ═══════════════════════════════════════════
+//  FIREFLIES
+// ═══════════════════════════════════════════
+(function initFireflies() {
+  const canvas = document.getElementById('fireflies');
+  const ctx = canvas.getContext('2d');
+
+  function resize() {
+    canvas.width  = window.innerWidth;
+    canvas.height = window.innerHeight;
+  }
+  resize();
+  window.addEventListener('resize', resize);
+
+  const flies = Array.from({length: 55}, () => ({
+    x: Math.random() * window.innerWidth,
+    y: Math.random() * window.innerHeight * 0.75 + window.innerHeight * 0.1,
+    vx: (Math.random() - 0.5) * 0.4,
+    vy: (Math.random() - 0.5) * 0.3,
+    r: Math.random() * 1.8 + 0.6,
+    phase: Math.random() * Math.PI * 2,
+    speed: Math.random() * 0.015 + 0.008,
+    active: Math.random() > 0.4,
+  }));
+
+  function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const t = Date.now() * 0.001;
+
+    flies.forEach(f => {
+      f.phase += f.speed;
+      if (Math.random() < 0.003) f.active = !f.active;
+
+      f.x += f.vx + Math.sin(f.phase * 0.7) * 0.3;
+      f.y += f.vy + Math.cos(f.phase * 0.5) * 0.2;
+
+      // wrap
+      if (f.x < -10) f.x = canvas.width + 10;
+      if (f.x > canvas.width + 10) f.x = -10;
+      if (f.y < 0) f.y = canvas.height * 0.8;
+      if (f.y > canvas.height * 0.85) f.y = canvas.height * 0.1;
+
+      if (!f.active) return;
+
+      const alpha = (Math.sin(f.phase) * 0.5 + 0.5) * 0.85 + 0.1;
+      const boost = 0.4 + (health / 100) * 0.6; // more glow as health rises
+
+      // glow
+      const g = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, f.r * 8);
+      g.addColorStop(0, `rgba(180,255,120,${alpha * 0.9 * boost})`);
+      g.addColorStop(0.4, `rgba(120,220,60,${alpha * 0.4 * boost})`);
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, f.r * 8, 0, Math.PI * 2);
+      ctx.fill();
+
+      // core
+      ctx.fillStyle = `rgba(220,255,180,${alpha})`;
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    requestAnimationFrame(draw);
+  }
+  draw();
+})();
+
+// ═══════════════════════════════════════════
+//  STARS
+// ═══════════════════════════════════════════
+function buildStars() {
+  const sky = document.getElementById('sky');
+  for (let i = 0; i < 80; i++) {
+    const s = document.createElement('div');
+    s.className = 'star';
+    s.style.cssText = `
+      left: ${Math.random()*100}%;
+      top:  ${Math.random()*55}%;
+      --d: ${(Math.random()*3+2).toFixed(1)}s;
+      --delay: ${(Math.random()*4).toFixed(1)}s;
+      opacity: ${Math.random()*0.5+0.1};
+    `;
+    sky.appendChild(s);
+  }
+}
+
+// ═══════════════════════════════════════════
+//  GAME CONTROL
+// ═══════════════════════════════════════════
+function startGame() {
+  document.getElementById('title-screen').style.opacity = '0';
+  document.getElementById('title-screen').style.transition = 'opacity 0.8s';
+  setTimeout(() => {
+    document.getElementById('title-screen').style.display = 'none';
+    renderChapter();
+  }, 800);
+}
+
+function restartGame() {
+  health = 20;
+  seeds  = 0;
+  chapter = 0;
+  choices_made = 0;
+  document.getElementById('ending-screen').classList.remove('show');
+  updateHealth();
+  updateSeeds();
+  for (let i = 0; i < 3; i++) document.getElementById('seed'+i).classList.remove('filled');
+  updateForestColor();
+  buildTrees(20);
+  renderChapter();
+}
+
+// ═══════════════════════════════════════════
+//  INIT
+// ═══════════════════════════════════════════
+buildStars();
+buildTrees(20);
+</script>
+</body>
+</html>
